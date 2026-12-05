@@ -108,9 +108,10 @@ export class Orbita {
     this.inputFile?.addEventListener("change", this.boundOnFileChange);
     this.buttonModal?.addEventListener("click", this.boundOnCloseModal);
 
-    // Tracks the container itself, not just the window: it fires once the page
-    // is mounted (the container is still detached while Orbita is built) and
-    // when 100dvh changes as mobile browser toolbars show or hide.
+    // The canvas follows the container (100lvh), not the window size. The
+    // observer fires once the page is mounted (the container is still
+    // detached while Orbita is built) and whenever the container changes
+    // size; the window resize listener above is a fallback.
     if (typeof ResizeObserver !== "undefined") {
       this.resizeObserver = new ResizeObserver(this.boundOnResize);
       this.resizeObserver.observe(this.container);

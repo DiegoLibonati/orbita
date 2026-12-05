@@ -47,6 +47,10 @@ describe("index.html", () => {
       expect(getMeta('meta[property="og:description"]')).toBe(description);
       expect(getMeta('meta[name="twitter:description"]')).toBe(description);
     });
+
+    it("should let the page extend under the iOS safe areas", () => {
+      expect(getMeta('meta[name="viewport"]')).toMatch(/viewport-fit=cover/);
+    });
   });
 
   describe("about section", () => {
@@ -91,11 +95,22 @@ describe("index.html", () => {
       expect(within(about).getAllByRole("listitem").length).toBeGreaterThan(0);
     });
 
-    it("should link to the author and the source code in the footer", () => {
-      const footer = about.querySelector<HTMLElement>(".orbita-footer")!;
+    it("should render the footer right after the about section, outside of it", () => {
+      const footer = document.querySelector<HTMLElement>(".orbita-footer")!;
 
+      expect(footer.tagName).toBe("FOOTER");
+      expect(about.contains(footer)).toBe(false);
+      expect(about.nextElementSibling).toBe(footer);
+    });
+
+    it("should link to the author and the source code in the footer", () => {
+      const footer = document.querySelector<HTMLElement>(".orbita-footer")!;
+
+      expect(footer).toHaveTextContent(
+        "Made by Diego Libonati · Source code on GitHub"
+      );
       expect(
-        within(footer).getByRole("link", { name: "Made by Diego Libonati" })
+        within(footer).getByRole("link", { name: "Diego Libonati" })
       ).toHaveAttribute("href", "https://www.diegolibonati.com.ar/");
       expect(
         within(footer).getByRole("link", { name: "Source code on GitHub" })
