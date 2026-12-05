@@ -40,6 +40,8 @@ const OrbitaPage = (): Page => {
             />
         </form>
 
+        <a href="#about" class="orbita__about-link">How to use <span aria-hidden="true">↓</span></a>
+
     </div>
   `;
 

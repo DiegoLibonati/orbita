@@ -45,6 +45,45 @@ interface MockGui {
   destroy: jest.Mock;
 }
 
+const mockRect = (element: HTMLElement, top: number, height: number): void => {
+  jest.spyOn(element, "getBoundingClientRect").mockReturnValue({
+    top,
+    bottom: top + height,
+    height,
+    left: 0,
+    right: 0,
+    width: 0,
+    x: 0,
+    y: top,
+    toJSON: (): object => ({}),
+  });
+};
+
+const mockClientSize = (
+  element: HTMLElement,
+  width: number,
+  height: number
+): void => {
+  Object.defineProperty(element, "clientWidth", {
+    value: width,
+    configurable: true,
+  });
+  Object.defineProperty(element, "clientHeight", {
+    value: height,
+    configurable: true,
+  });
+};
+
+const pressKey = (key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
+  const event = new KeyboardEvent("keydown", {
+    key,
+    cancelable: true,
+    ...init,
+  });
+  window.dispatchEvent(event);
+  return event;
+};
+
 const createContainer = (): Page => {
   const main = document.createElement("main") as Page;
   main.innerHTML = `
@@ -84,6 +123,9 @@ describe("Orbita", () => {
     container = createContainer();
     orbita = new Orbita(canvas, container);
 
+    // The viewer fills the first screen and is fully in view by default.
+    mockRect(container, 0, window.innerHeight);
+
     sceneInstance = (THREE.Scene as unknown as jest.Mock).mock.results[0]!
       .value as MockScene;
     rendererInstance = (THREE.WebGLRenderer as jest.Mock).mock.results[0]!
@@ -121,6 +163,34 @@ describe("Orbita", () => {
     it("should initialize the gui with folders on first navigation", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
       expect(guiInstance.addFolder).toHaveBeenCalled();
+    });
+
+    it("should mount the gui inside the container instead of the body", () => {
+      expect(GUI).toHaveBeenCalledWith({ container });
+    });
+
+    it("should size the renderer and camera from the window while the container is not laid out", () => {
+      expect(rendererInstance.setSize).toHaveBeenCalledWith(
+        window.innerWidth,
+        window.innerHeight
+      );
+      expect(THREE.PerspectiveCamera).toHaveBeenCalledWith(
+        45,
+        window.innerWidth / window.innerHeight,
+        1,
+        100
+      );
+    });
+
+    it("should size the renderer from the container when it already has a size", () => {
+      const sizedContainer = createContainer();
+      mockClientSize(sizedContainer, 800, 400);
+      rendererInstance.setSize.mockClear();
+
+      const orbitaSized = new Orbita(canvas, sizedContainer);
+      orbitaSized.dispose();
+
+      expect(rendererInstance.setSize).toHaveBeenCalledWith(800, 400);
     });
 
     it("should expose the canvas as a public property", () => {
@@ -227,7 +297,7 @@ describe("Orbita", () => {
     });
   });
 
-  describe("onWindowResize", () => {
+  describe("onResize", () => {
     it("should call updateProjectionMatrix on the camera", () => {
       cameraInstance.updateProjectionMatrix.mockClear();
       window.dispatchEvent(new UIEvent("resize"));
@@ -240,6 +310,76 @@ describe("Orbita", () => {
       window.dispatchEvent(new UIEvent("resize"));
       expect(rendererInstance.setSize).toHaveBeenCalledTimes(1);
       expect(rendererInstance.setPixelRatio).toHaveBeenCalledTimes(1);
+    });
+
+    it("should follow the container size instead of the window size", () => {
+      mockClientSize(container, 1000, 500);
+      rendererInstance.setSize.mockClear();
+
+      window.dispatchEvent(new UIEvent("resize"));
+
+      expect(rendererInstance.setSize).toHaveBeenCalledWith(1000, 500);
+      expect(cameraInstance.aspect).toBe(2);
+    });
+
+    it("should fall back to the window size when the container has no size", () => {
+      rendererInstance.setSize.mockClear();
+
+      window.dispatchEvent(new UIEvent("resize"));
+
+      expect(rendererInstance.setSize).toHaveBeenCalledWith(
+        window.innerWidth,
+        window.innerHeight
+      );
+    });
+  });
+
+  describe("ResizeObserver", () => {
+    let observe: jest.Mock;
+    let disconnect: jest.Mock;
+    let resizeCallback: ResizeObserverCallback | null;
+    let observedOrbita: Orbita;
+
+    beforeEach(() => {
+      observe = jest.fn();
+      disconnect = jest.fn();
+      resizeCallback = null;
+
+      Object.defineProperty(window, "ResizeObserver", {
+        value: jest.fn((callback: ResizeObserverCallback) => {
+          resizeCallback = callback;
+          return { observe, disconnect, unobserve: jest.fn() };
+        }),
+        configurable: true,
+        writable: true,
+      });
+
+      observedOrbita = new Orbita(canvas, container);
+    });
+
+    afterEach(() => {
+      observedOrbita.dispose();
+      Reflect.deleteProperty(window, "ResizeObserver");
+    });
+
+    it("should observe the container", () => {
+      expect(observe).toHaveBeenCalledWith(container);
+    });
+
+    it("should resize the renderer and camera when the container is resized", () => {
+      mockClientSize(container, 640, 320);
+      rendererInstance.setSize.mockClear();
+      cameraInstance.updateProjectionMatrix.mockClear();
+
+      resizeCallback?.([], {} as ResizeObserver);
+
+      expect(rendererInstance.setSize).toHaveBeenCalledWith(640, 320);
+      expect(cameraInstance.updateProjectionMatrix).toHaveBeenCalledTimes(1);
+    });
+
+    it("should disconnect the observer on dispose", () => {
+      observedOrbita.dispose();
+      expect(disconnect).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -285,6 +425,65 @@ describe("Orbita", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
       expect(sceneInstance.clear).not.toHaveBeenCalled();
     });
+
+    it("should mount the new gui inside the container after navigating", () => {
+      (GUI as jest.Mock).mockClear();
+      pressKey("ArrowRight");
+      expect(GUI).toHaveBeenCalledWith({ container });
+    });
+
+    it.each(["ArrowLeft", "ArrowRight"])(
+      "should prevent the default page scroll for %s while the viewer is in view",
+      (key) => {
+        const event = pressKey(key);
+        expect(event.defaultPrevented).toBe(true);
+      }
+    );
+
+    it.each(["ArrowUp", "ArrowDown", " ", "PageDown"])(
+      "should not prevent the default behavior of %p",
+      (key) => {
+        const event = pressKey(key);
+        expect(event.defaultPrevented).toBe(false);
+      }
+    );
+
+    it("should still navigate when at least half of the viewer is visible", () => {
+      mockRect(container, -window.innerHeight / 2, window.innerHeight);
+
+      const event = pressKey("ArrowRight");
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(sceneInstance.clear).toHaveBeenCalled();
+    });
+
+    it("should leave the arrows to the page once the viewer is scrolled out of view", () => {
+      mockRect(container, -window.innerHeight + 50, window.innerHeight);
+
+      const event = pressKey("ArrowRight");
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(sceneInstance.clear).not.toHaveBeenCalled();
+    });
+
+    it("should ignore the arrows when the viewer has no height", () => {
+      mockRect(container, 0, 0);
+
+      const event = pressKey("ArrowLeft");
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(sceneInstance.clear).not.toHaveBeenCalled();
+    });
+
+    it.each(["altKey", "ctrlKey", "metaKey", "shiftKey"] as const)(
+      "should leave arrow shortcuts with %s to the browser",
+      (modifier) => {
+        const event = pressKey("ArrowLeft", { [modifier]: true });
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(sceneInstance.clear).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe("onCloseModal", () => {

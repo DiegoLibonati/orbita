@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
 
-    <title>Orbita — 3D Object Viewer in the Browser | Three.js</title>
+    <title>Orbita – Free Online 3D Model Viewer (GLB/GLTF) | Three.js</title>
 
     <meta
       name="description"
-      content="Orbita is a free browser-based 3D object viewer built with Three.js. Explore 14 built-in geometries, import your own GLTF/GLB models and tweak them in real time."
+      content="View GLB and GLTF files in a free online 3D model viewer. Nothing to install, and your model never leaves your browser. Rotate, zoom, pan and recolor it."
     />
     <meta name="author" content="Diego Libonati" />
 
@@ -22,11 +22,11 @@
     <meta property="og:locale" content="en_US" />
     <meta
       property="og:title"
-      content="Orbita — 3D Object Viewer in the Browser"
+      content="Orbita – Free Online 3D Model Viewer (GLB/GLTF)"
     />
     <meta
       property="og:description"
-      content="Explore 14 built-in Three.js geometries, import your own GLTF/GLB models and customize them in real time — right in your browser."
+      content="View GLB and GLTF files in a free online 3D model viewer. Nothing to install, and your model never leaves your browser. Rotate, zoom, pan and recolor it."
     />
     <meta property="og:url" content="https://orbita.libonatis.com.ar/" />
     <meta
@@ -44,11 +44,11 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="Orbita — 3D Object Viewer in the Browser"
+      content="Orbita – Free Online 3D Model Viewer (GLB/GLTF)"
     />
     <meta
       name="twitter:description"
-      content="Explore 14 built-in Three.js geometries, import your own GLTF/GLB models and customize them in real time — right in your browser."
+      content="View GLB and GLTF files in a free online 3D model viewer. Nothing to install, and your model never leaves your browser. Rotate, zoom, pan and recolor it."
     />
     <meta
       name="twitter:image"
@@ -107,22 +107,6 @@
     </script>
   </head>
   <body>
-    <!--
-      SEO / accessibility content kept OUTSIDE #app on purpose: index.ts calls
-      app.replaceChildren(...) on mount, which would wipe anything inside #app
-      from the rendered DOM (Googlebot renders with JS). Kept here it survives in
-      both the served HTML and the rendered DOM. Visually hidden, exposed to
-      crawlers and screen readers.
-    -->
-    <div class="visually-hidden">
-      <h1>Orbita — browser-based 3D object viewer</h1>
-      <p>
-        Orbita is a free 3D object viewer that runs entirely in your browser.
-        Inspect 14 built-in Three.js geometries — box, cone, capsule, sphere,
-        torus knot and more — import your own GLTF or GLB models, and adjust
-        position, scale and color in real time with orbit controls.
-      </p>
-    </div>
     <noscript>
       Orbita is a browser-based 3D object viewer built with Three.js. This app
       needs JavaScript to render 3D content — please enable JavaScript in your
@@ -130,6 +114,108 @@
     </noscript>
 
     <div id="app"></div>
+
+    <!--
+      SEO / accessibility content kept OUTSIDE #app on purpose: index.ts calls
+      app.replaceChildren(...) on mount, which would wipe anything inside #app
+      from the rendered DOM (Googlebot renders with JS). Kept here it survives in
+      both the served HTML and the rendered DOM. Shown as a regular section below
+      the viewer, which fills the first screen.
+    -->
+    <section id="about" class="orbita-info" aria-labelledby="about-title">
+      <h1 id="about-title">Orbita – free online 3D model viewer</h1>
+      <p>
+        Orbita is a free 3D model viewer that runs in your web browser. There is
+        nothing to install and no account to create: open the page on your
+        computer or phone and start exploring. It comes with 14 built-in shapes,
+        from a simple box to a torus knot, and it can open your own GLB and GLTF
+        models too. It is built with Three.js and WebGL.
+      </p>
+
+      <h2>How to use</h2>
+      <ol>
+        <li>
+          <strong>Rotate:</strong> drag with the left mouse button, or with one
+          finger on a touch screen.
+        </li>
+        <li>
+          <strong>Zoom:</strong> use the mouse wheel over the viewer, or pinch
+          with two fingers.
+        </li>
+        <li>
+          <strong>Move the camera:</strong> drag with the right mouse button, or
+          hold <kbd>Shift</kbd>, <kbd>Ctrl</kbd> or <kbd>⌘</kbd> while dragging
+          with the left one. On a touch screen, drag with two fingers.
+        </li>
+        <li>
+          <strong>Switch objects:</strong> press the <kbd>←</kbd> and
+          <kbd>→</kbd> arrow keys. A 3D label above each object shows its name,
+          and the list loops back to the start.
+        </li>
+        <li>
+          <strong>Open your own model:</strong> click
+          <strong>Browse a Model</strong> in the bottom-left corner and pick a
+          file. Orbita adds it to the end of the list; use the arrow keys to
+          reach it.
+        </li>
+        <li>
+          <strong>Fine-tune it:</strong> the panel in the top-right corner lets
+          you change the color, move the object along the X, Y and Z axes, scale
+          it on each axis and show or hide the name label.
+        </li>
+      </ol>
+
+      <h2>Supported formats</h2>
+      <p>
+        Orbita works as both a GLB viewer and a GLTF viewer: the file picker
+        accepts .glb and .gltf files. A .glb packs everything into one file, so
+        it is the safest choice. A .gltf file opens when its data is embedded in
+        it. If it points to a separate .bin file, loading fails with an error
+        message, because Orbita only reads the one file you select. External
+        textures are skipped too, but every model is shown with Orbita's own
+        reflective material anyway, which you can recolor from the panel.
+      </p>
+      <p>
+        Two more limits: Draco-compressed files can't be opened, and when a
+        scene has several top-level objects, only the first one is shown.
+      </p>
+
+      <h2>Frequently asked questions</h2>
+
+      <h3>Is Orbita free?</h3>
+      <p>
+        Yes. There is no sign-up and no ads, and the source code is on GitHub.
+      </p>
+
+      <h3>Do I need to install anything?</h3>
+      <p>
+        No. It runs in any modern browser with WebGL support, so there is no app
+        or plugin to download.
+      </p>
+
+      <h3>Are my files uploaded to a server?</h3>
+      <p>
+        No. Your browser reads the model locally and renders it on your own
+        device; the file is never sent anywhere. Reloading the page removes it
+        from the viewer.
+      </p>
+
+      <h3>Does it work on my phone?</h3>
+      <p>
+        Yes. Orbita runs in mobile browsers: drag with one finger to rotate,
+        pinch to zoom, drag with two fingers to move the camera and use the
+        panel by touch. Switching between objects, including a model you open,
+        relies on the arrow keys, so that part needs a keyboard for now.
+      </p>
+
+      <footer class="orbita-footer">
+        <a href="https://www.diegolibonati.com.ar/">Made by Diego Libonati</a>
+        <a href="https://github.com/DiegoLibonati/orbita"
+          >Source code on GitHub</a
+        >
+      </footer>
+    </section>
+
     <script type="module" src="./src/index.ts" defer></script>
   </body>
 </html>

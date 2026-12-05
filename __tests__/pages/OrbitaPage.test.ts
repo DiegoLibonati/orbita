@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/dom";
+import { GUI } from "lil-gui";
 
 import type { Page } from "@/types/pages";
 
@@ -96,6 +97,38 @@ describe("OrbitaPage", () => {
     it("should render the file input as hidden", () => {
       const input = page.querySelector<HTMLInputElement>(".upload__input");
       expect(input).toHaveAttribute("hidden");
+    });
+
+    it("should render a link to the how-to-use section", () => {
+      const link = screen.getByRole("link", { name: "How to use" });
+      expect(link).toHaveAttribute("href", "#about");
+      expect(link).toHaveClass("orbita__about-link");
+    });
+
+    it("should hide the decorative arrow of the how-to-use link from screen readers", () => {
+      const link = screen.getByRole("link", { name: "How to use" });
+      expect(link.querySelector("span")).toHaveAttribute("aria-hidden", "true");
+      expect(link).toHaveTextContent("How to use ↓");
+    });
+  });
+
+  describe("layout", () => {
+    it("should keep the whole viewer UI inside the main element", () => {
+      const viewerParts = [
+        page.querySelector(".orbita__canvas"),
+        screen.getByRole("group", { name: /object navigation controls/i }),
+        screen.getByRole("form", { name: /upload 3D model/i }),
+        screen.getByRole("alertdialog"),
+        screen.getByRole("link", { name: "How to use" }),
+      ];
+
+      viewerParts.forEach((part) => {
+        expect(page).toContainElement(part as HTMLElement);
+      });
+    });
+
+    it("should mount the lil-gui panel inside the viewer", () => {
+      expect(GUI).toHaveBeenCalledWith({ container: page });
     });
   });
 

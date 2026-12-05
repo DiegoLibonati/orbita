@@ -21,19 +21,17 @@ export class Orbita {
   private gui: GUI;
   private font: Font | null = null;
 
-  private sizes: Sizes = {
-    width: window.innerWidth,
-    height: window.innerHeight,
-  };
+  private sizes: Sizes;
   private objects: Object[] = [...objects];
   private currentObject: Object = this.objects[0]!;
 
-  private boundOnWindowResize: (event: UIEvent) => void;
+  private boundOnResize: () => void;
   private boundOnKeyDown: (event: KeyboardEvent) => void;
   private boundOnFileChange: (event: Event) => void;
   private boundOnCloseModal: () => void;
 
   private animationFrameId: number | null = null;
+  private resizeObserver: ResizeObserver | null = null;
 
   private inputFile: HTMLInputElement | null = null;
   private buttonModal: HTMLButtonElement | null = null;
@@ -42,6 +40,8 @@ export class Orbita {
     public canvas: HTMLCanvasElement,
     private container: Page
   ) {
+    this.sizes = this.getContainerSizes();
+
     this.scene = new THREE.Scene();
 
     this.camera = new THREE.PerspectiveCamera(
@@ -58,9 +58,9 @@ export class Orbita {
 
     this.controls = new OrbitControls(this.camera, canvas);
 
-    this.gui = new GUI();
+    this.gui = this.createGui();
 
-    this.boundOnWindowResize = this.onWindowResize.bind(this);
+    this.boundOnResize = this.onResize.bind(this);
     this.boundOnKeyDown = this.onKeyDown.bind(this);
     this.boundOnFileChange = (event: Event): void => {
       void this.onFileChange(event);
@@ -103,10 +103,43 @@ export class Orbita {
     this.buttonModal =
       this.container.querySelector<HTMLButtonElement>(".alert__button");
 
-    window.addEventListener("resize", this.boundOnWindowResize);
+    window.addEventListener("resize", this.boundOnResize);
     window.addEventListener("keydown", this.boundOnKeyDown);
     this.inputFile?.addEventListener("change", this.boundOnFileChange);
     this.buttonModal?.addEventListener("click", this.boundOnCloseModal);
+
+    // Tracks the container itself, not just the window: it fires once the page
+    // is mounted (the container is still detached while Orbita is built) and
+    // when 100dvh changes as mobile browser toolbars show or hide.
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(this.boundOnResize);
+      this.resizeObserver.observe(this.container);
+    }
+  }
+
+  private createGui(): GUI {
+    // Mounted inside the viewer instead of lil-gui's default fixed spot on
+    // <body>, so the panel scrolls away with the viewer.
+    return new GUI({ container: this.container });
+  }
+
+  private getContainerSizes(): Sizes {
+    // Before it is mounted the container has no size: use the window instead.
+    return {
+      width: this.container.clientWidth || window.innerWidth,
+      height: this.container.clientHeight || window.innerHeight,
+    };
+  }
+
+  private isInView(): boolean {
+    const { top, bottom, height } = this.container.getBoundingClientRect();
+
+    if (height <= 0) return false;
+
+    const visibleHeight =
+      Math.min(bottom, window.innerHeight) - Math.max(top, 0);
+
+    return visibleHeight >= height / 2;
   }
 
   private addObject(object: Object): void {
@@ -227,9 +260,8 @@ export class Orbita {
     this.scene.add(meshText);
   }
 
-  private onWindowResize(): void {
-    this.sizes.width = window.innerWidth;
-    this.sizes.height = window.innerHeight;
+  private onResize(): void {
+    this.sizes = this.getContainerSizes();
 
     this.camera.aspect = this.sizes.width / this.sizes.height;
     this.camera.updateProjectionMatrix();
@@ -243,6 +275,13 @@ export class Orbita {
     const { key } = event;
 
     if (!validKeys.includes(key)) return;
+    // Leave browser shortcuts such as Alt + Left (history back) alone.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    // Once the viewer is scrolled out of view, the arrows belong to the page.
+    if (!this.isInView()) return;
+
+    event.preventDefault();
 
     switch (key) {
       case "ArrowRight": {
@@ -321,7 +360,7 @@ export class Orbita {
     this.scene.clear();
 
     this.gui.destroy();
-    this.gui = new GUI();
+    this.gui = this.createGui();
 
     this.addLights();
     this.renderCurrentObject();
@@ -340,8 +379,10 @@ export class Orbita {
       this.animationFrameId = null;
     }
 
-    window.removeEventListener("resize", this.boundOnWindowResize);
+    window.removeEventListener("resize", this.boundOnResize);
     window.removeEventListener("keydown", this.boundOnKeyDown);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     if (this.inputFile) {
       this.inputFile.removeEventListener("change", this.boundOnFileChange);
     }
